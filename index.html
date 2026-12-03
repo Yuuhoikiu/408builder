@@ -1428,6 +1428,15 @@
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     overflow: hidden; color: var(--muted); line-height: 1.6;
   }
+  .rn-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 0 2px; }
+  .rn-actions .qbtn { padding: 5px 12px; }
+  .report-notes.flash { animation: rnFlash .9s ease; }
+  @keyframes rnFlash {
+    0% { box-shadow: 0 0 0 0 rgba(168, 65, 44, .35); }
+    100% { box-shadow: 0 0 0 8px rgba(168, 65, 44, 0); }
+  }
+  .qbtn.has-note { color: var(--accent); border-color: rgba(168, 65, 44, .45); }
+  .kp-toolbar { flex-wrap: wrap; }
   @media (max-width: 980px) {
     .report-layout {
       grid-template-columns: 1fr;
@@ -1683,6 +1692,11 @@
       </div>
       <p class="hint">重做每道题时在右侧记录，按套卷年份分类；每条笔记都可跳回该题。</p>
       <div class="kp-toolbar">
+        <label class="filter-label">年份
+          <select class="filter-select" id="notes-paper">
+            <option value="">全部年份</option>
+          </select>
+        </label>
         <span class="kp-toolbar-note" id="notes-count">共 0 条笔记</span>
         <button class="qbtn primary" id="notes-export" type="button">合并导出</button>
       </div>
@@ -1777,7 +1791,9 @@
     kps: [],
     kpMap: {},
     kpPaper: null,
-    attemptStats: {}
+    attemptStats: {},
+    noteTarget: null,
+    notesPaper: ''
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -2103,6 +2119,13 @@
     explainBtn.type = 'button';
     explainBtn.addEventListener('click', function () { openExplain(card); });
     actions.appendChild(explainBtn);
+    var noteBtn = el('button', 'qbtn qbtn-note', '笔记');
+    noteBtn.type = 'button';
+    noteBtn.dataset.noteId = card.id;
+    if (getQuestionNote(card.id).trim()) noteBtn.classList.add('has-note');
+    noteBtn.title = '在右侧笔记栏记录这道题';
+    noteBtn.addEventListener('click', function () { openCardNote(card); });
+    actions.appendChild(noteBtn);
     if (card.kp_url) {
       actions.appendChild(kpButton(card, subject, kpName));
     } else {
@@ -2297,6 +2320,13 @@
 
         var actions = el('div', 'qactions');
         if (it.page_url) actions.appendChild(linkEl('原题 ↗', it.page_url, 'qbtn'));
+        var noteBtn = el('button', 'qbtn qbtn-note', '笔记');
+        noteBtn.type = 'button';
+        noteBtn.dataset.noteId = it.id;
+        if (getQuestionNote(it.id).trim()) noteBtn.classList.add('has-note');
+        noteBtn.title = '在右侧笔记栏记录这道题';
+        noteBtn.addEventListener('click', function () { openCardNote(it); });
+        actions.appendChild(noteBtn);
         head.appendChild(actions);
         card.appendChild(head);
 
@@ -2416,6 +2446,7 @@
   function renderPaperView() {
     var report = state.report;
     if (!report) return;
+    state.noteTarget = null;
     var papers = paperList(report);
     var paper = state.paper || '';
     var paperInfo = null;
@@ -3870,14 +3901,43 @@
     var list = Object.keys(all).map(function (key) { return all[key]; })
       .filter(function (item) { return item && item.note && item.note.trim(); });
     list = dedupeNotes(list);
-    $('notes-count').textContent = '共 ' + list.length + ' 条笔记';
+
+    var papers = {};
+    list.forEach(function (item) { papers[item.paper || '未标注套卷'] = true; });
+    var paperNames = Object.keys(papers).sort();
+    var sel = $('notes-paper');
+    if (sel) {
+      if (state.notesPaper && paperNames.indexOf(state.notesPaper) < 0) state.notesPaper = '';
+      sel.innerHTML = '';
+      var allOpt = document.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = '全部年份';
+      sel.appendChild(allOpt);
+      paperNames.forEach(function (name) {
+        var opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        sel.appendChild(opt);
+      });
+      sel.value = state.notesPaper || '';
+    }
+
+    var filtered = state.notesPaper
+      ? list.filter(function (item) {
+        return (item.paper || '未标注套卷') === state.notesPaper;
+      })
+      : list;
+    $('notes-count').textContent = '共 ' + filtered.length + ' 条笔记' +
+      (state.notesPaper ? '（全部 ' + list.length + ' 条）' : '');
     box.innerHTML = '';
-    if (!list.length) {
-      box.appendChild(el('div', 'practice-empty', '还没有题目笔记。在重做页每道题右侧即可记录。'));
+    if (!filtered.length) {
+      box.appendChild(el('div', 'practice-empty', list.length
+        ? '这个年份还没有笔记，换个年份看看。'
+        : '还没有题目笔记。在报告页或重做页点题目旁的「笔记」即可记录。'));
       return;
     }
     var byPaper = {};
-    list.forEach(function (item) {
+    filtered.forEach(function (item) {
       var paper = item.paper || '未标注套卷';
       if (!byPaper[paper]) byPaper[paper] = [];
       byPaper[paper].push(item);
@@ -3974,9 +4034,107 @@
     return list;
   }
 
+  function currentPaperInfo() {
+    var info = null;
+    (paperList(state.report || {}) || []).forEach(function (p) {
+      if (p.path === state.paper) info = p;
+    });
+    return info;
+  }
+
+  function noteItemFromCard(card) {
+    return {
+      id: card.id,
+      num: card.num,
+      paper: card.page_title || reportPaperLabel(card.page_path),
+      page_path: card.page_path || '',
+      question_url: card.question_url || card.page_url || ''
+    };
+  }
+
+  function saveCardNote(card, text) {
+    var all = loadNotes();
+    if (!text.trim()) {
+      delete all[card.id];
+    } else {
+      all[card.id] = {
+        id: card.id,
+        num: card.num || '',
+        subject: card.subject || '',
+        paper: card.page_title || reportPaperLabel(card.page_path),
+        page_path: card.page_path || '',
+        question_url: card.question_url || card.page_url || '',
+        stem: (card.stem || '').replace(/\s+/g, ' ').slice(0, 120),
+        note: text,
+        updated_at: new Date().toISOString()
+      };
+    }
+    try {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(all));
+    } catch (err) {
+      toast('笔记保存失败：浏览器存储空间不足。');
+    }
+  }
+
+  function updateCardNoteButton(card) {
+    var buttons = document.querySelectorAll('.qbtn-note');
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].dataset.noteId === card.id) {
+        buttons[i].classList.toggle('has-note', !!getQuestionNote(card.id).trim());
+      }
+    }
+  }
+
+  function openCardNote(card) {
+    state.noteTarget = card;
+    renderReportNotes(currentPaperInfo());
+    var panel = $('report-notes');
+    if (panel) {
+      panel.classList.remove('flash');
+      void panel.offsetWidth;
+      panel.classList.add('flash');
+      if (window.innerWidth <= 980) {
+        panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    }
+    var input = $('rn-input');
+    if (input) input.focus();
+  }
+
   function renderReportNotes(paperInfo) {
     var input = $('rn-input');
     if (!input) return;
+    paperInfo = paperInfo || currentPaperInfo();
+    var target = state.noteTarget || null;
+    var box = $('rn-list');
+    box.innerHTML = '';
+
+    if (target) {
+      if (document.activeElement !== input) {
+        input.value = getQuestionNote(target.id);
+      }
+      $('rn-context').textContent = '绑定题目：第 ' + (target.num || '?') + ' 题' +
+        (target.subject ? ' · ' + target.subject : '') +
+        ' · ' + (target.page_title || reportPaperLabel(target.page_path));
+      $('rn-count').textContent = '已绑定该题';
+      $('rn-list-title').textContent = '题目操作';
+      var actions = el('div', 'rn-actions');
+      var jump = el('button', 'qbtn primary', '直接到题目');
+      jump.type = 'button';
+      jump.addEventListener('click', function () { jumpToNoteQuestion(noteItemFromCard(target)); });
+      actions.appendChild(jump);
+      var unbind = el('button', 'qbtn', '返回套卷笔记');
+      unbind.type = 'button';
+      unbind.addEventListener('click', function () {
+        state.noteTarget = null;
+        renderReportNotes(currentPaperInfo());
+      });
+      actions.appendChild(unbind);
+      box.appendChild(actions);
+      box.appendChild(el('div', 'rn-empty', '这里的笔记只属于当前这道题，会自动同步到「收藏」并可按年份查看。'));
+      return;
+    }
+
     var current = loadReportNotes()[state.paper || ''];
     if (document.activeElement !== input) {
       input.value = (current && current.text) || '';
@@ -3987,13 +4145,11 @@
     var list = sidebarQuestionNotes(paperInfo);
     $('rn-count').textContent = list.length ? list.length + ' 道题有笔记' : '暂无题目笔记';
     $('rn-list-title').textContent = '题目笔记' + (list.length ? ' · ' + list.length : '');
-    var box = $('rn-list');
-    box.innerHTML = '';
     if (!list.length) {
       box.appendChild(el('div', 'rn-empty',
         state.paper
-          ? '这套卷还没有题目笔记。做题时在题目右侧记录，会自动汇总到这里。'
-          : '还没有题目笔记。做题时在题目右侧记录，会自动汇总到这里。'));
+          ? '这套卷还没有题目笔记。点题目右侧的「笔记」按钮即可记录。'
+          : '还没有题目笔记。点题目右侧的「笔记」按钮即可记录。'));
       return;
     }
     list.forEach(function (item) {
@@ -4015,14 +4171,31 @@
     var input = $('rn-input');
     if (!input) return;
     input.addEventListener('input', function () {
-      saveReportNote(input.value);
+      if (state.noteTarget) {
+        saveCardNote(state.noteTarget, input.value);
+        updateCardNoteButton(state.noteTarget);
+      } else {
+        saveReportNote(input.value);
+      }
       $('rn-status').textContent = input.value.trim()
         ? '已自动保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }).slice(0, 5)
         : '已清空这条笔记';
     });
-    input.addEventListener('blur', function () { saveReportNote(input.value); });
+    input.addEventListener('blur', function () {
+      if (state.noteTarget) saveCardNote(state.noteTarget, input.value);
+      else saveReportNote(input.value);
+    });
     $('rn-export').addEventListener('click', exportNotesMarkdown);
     renderReportNotes(null);
+  }
+
+  function bindNotesFilter() {
+    var sel = $('notes-paper');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+      state.notesPaper = sel.value;
+      renderNotes();
+    });
   }
 
   function renderSheetQuestion(q, index) {
@@ -5126,6 +5299,7 @@
 
   function boot() {
     bindReportNotes();
+    bindNotesFilter();
     fetch('/api/health', { cache: 'no-store' })
       .then(function (resp) {
         if (!resp.ok) throw new Error('offline');
