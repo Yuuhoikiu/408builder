@@ -2899,30 +2899,65 @@
     kpPapers().forEach(function (p) {
       if ((p.path || '__none__') === state.kpPaper) title = p.title;
     });
-    var rows = items.map(function (item, index) {
-      var text = (item.content || '').replace(/\s+/g, ' ').trim();
-      var excerpt = text.slice(0, 190) + (text.length > 190 ? '…' : '');
-      return '<section class="kp"><h3>' + (index + 1) + '. ' + escapeHtml(item.name) + '</h3>'
-        + '<p>' + escapeHtml(excerpt || '（暂无摘要，可在应用内阅读全文）') + '</p>'
-        + '<div class="meta">' + escapeHtml(item.subject || '') + '</div></section>';
+    var groups = [];
+    var groupMap = {};
+    items.forEach(function (item) {
+      var paper = item.paper_title || '未标注套卷';
+      if (!groupMap[paper]) {
+        groupMap[paper] = { title: paper, items: [] };
+        groups.push(groupMap[paper]);
+      }
+      groupMap[paper].items.push(item);
+    });
+    var index = 0;
+    var rows = groups.map(function (group) {
+      var inner = group.items.map(function (item) {
+        index += 1;
+        var body;
+        if (item.content_html) {
+          body = '<div class="rich">' + item.content_html + '</div>';
+        } else {
+          var text = (item.content || '').trim();
+          body = text
+            ? '<div class="text">' + escapeHtml(text) + '</div>'
+            : '<div class="muted">（暂无正文，可在应用内阅读全文）</div>';
+        }
+        return '<section class="kp"><h3>' + index + '. ' + escapeHtml(item.name) + '</h3>'
+          + body
+          + '<div class="meta">' + escapeHtml(item.subject || '') + '</div></section>';
+      }).join('');
+      var heading = groups.length > 1
+        ? '<h2 class="paper">' + escapeHtml(group.title) + '（' + group.items.length + '）</h2>'
+        : '';
+      return heading + inner;
     }).join('');
     var today = new Date().toLocaleDateString('zh-CN');
-    var doc = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>'
+    var doc = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
+      + '<base href="https://www.csgraduates.com/">'
+      + '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">'
+      + '<title>'
       + escapeHtml(title) + ' · 知识点一页纸</title><style>'
       + '@page{size:A4;margin:11mm 10mm;}'
       + '*{box-sizing:border-box;}'
       + 'body{margin:0;font-family:"Songti SC","STSong",Georgia,serif;color:#1e1c19;'
-      + 'font-size:9.6pt;line-height:1.55;}'
-      + 'header{border-bottom:1.5px solid #a8412c;padding-bottom:5px;margin-bottom:8px;'
+      + 'font-size:9.6pt;line-height:1.6;}'
+      + 'header{border-bottom:1.5px solid #a8412c;padding-bottom:5px;margin-bottom:10px;'
       + 'display:flex;justify-content:space-between;align-items:baseline;}'
       + 'header h1{font-size:15pt;margin:0;font-weight:600;}'
       + 'header span{font-size:8pt;color:#6b655b;}'
-      + '.grid{column-count:2;column-gap:8mm;}'
-      + '.kp{break-inside:avoid;margin:0 0 4mm;}'
-      + '.kp h3{font-size:10pt;margin:0 0 2px;font-weight:600;}'
-      + '.kp p{margin:0;color:#3c3833;}'
-      + '.kp .meta{font-size:7.8pt;color:#8a8377;margin-top:1px;}'
-      + 'footer{margin-top:6px;border-top:1px solid #ddd;padding-top:3px;font-size:7.5pt;'
+      + '.paper{font-size:11pt;margin:10px 0 6px;padding-bottom:3px;'
+      + 'border-bottom:1px solid #e2d9cc;color:#a8412c;}'
+      + '.kp{break-inside:avoid;margin:0 0 5mm;padding-bottom:4mm;'
+      + 'border-bottom:1px dashed #e6e0d6;}'
+      + '.kp h3{font-size:10pt;margin:0 0 3px;font-weight:600;}'
+      + '.kp .text{white-space:pre-wrap;margin:0;color:#3c3833;}'
+      + '.kp .rich{color:#3c3833;}'
+      + '.kp .rich img{max-width:100%;height:auto;}'
+      + '.kp .rich table{max-width:100%;border-collapse:collapse;}'
+      + '.kp .rich td,.kp .rich th{border:1px solid #ddd;padding:2px 4px;}'
+      + '.kp .muted{color:#8a8377;}'
+      + '.kp .meta{font-size:7.8pt;color:#8a8377;margin-top:3px;}'
+      + 'footer{margin-top:8px;border-top:1px solid #ddd;padding-top:3px;font-size:7.5pt;'
       + 'color:#8a8377;display:flex;justify-content:space-between;}'
       + '</style></head><body>'
       + '<header><h1>' + escapeHtml(title) + ' · 知识点一页纸</h1><span>'
@@ -3542,19 +3577,33 @@
       if (!byPaper[paper]) byPaper[paper] = [];
       byPaper[paper].push(item);
     });
-    var lines = ['# 408 复习笔记', '', '导出时间：' + new Date().toLocaleString(), ''];
+    var lines = [
+      '# 408 复习笔记',
+      '',
+      '- 导出时间：' + new Date().toLocaleString(),
+      '- 笔记总数：' + list.length + ' 条',
+      ''
+    ];
     Object.keys(byPaper).sort().forEach(function (paper) {
-      lines.push('## ' + paper, '');
-      byPaper[paper].sort(function (a, b) {
+      var group = byPaper[paper].sort(function (a, b) {
         return (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0);
-      }).forEach(function (item) {
-        lines.push('### 第 ' + (item.num || '?') + ' 题' +
+      });
+      lines.push('## ' + paper + '（' + group.length + ' 条）', '');
+      group.forEach(function (item, index) {
+        lines.push('### ' + (index + 1) + '. 第 ' + (item.num || '?') + ' 题' +
           (item.subject ? ' · ' + item.subject : ''));
-        if (item.stem) lines.push('> ' + item.stem);
-        lines.push('', item.note.trim(), '');
+        lines.push('');
+        if (item.stem) {
+          lines.push('**题目**：' + item.stem);
+          lines.push('');
+        }
+        lines.push('**笔记**：', '', item.note.trim(), '');
+        lines.push('---', '');
       });
     });
-    var blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    lines.push('');
+    var content = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n---\n\s*$/, '\n').trim() + '\n';
+    var blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     var link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = '408笔记-' + new Date().toISOString().slice(0, 10) + '.md';
@@ -3631,7 +3680,7 @@
       byPaper[paper].push(item);
     });
     Object.keys(byPaper).sort().forEach(function (paper) {
-      box.appendChild(el('div', 'notes-paper', paper));
+      box.appendChild(el('div', 'notes-paper', paper + ' · ' + byPaper[paper].length + ' 条'));
       byPaper[paper].sort(function (a, b) {
         return (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0);
       }).forEach(function (item) {
