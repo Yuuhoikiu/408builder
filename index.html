@@ -2423,25 +2423,88 @@
       grid.appendChild(cell);
     };
     var papers = paperList(report);
+    var yearMap = {};
+    papers.forEach(function (p) { yearMap[p.path] = p.title || p.path; });
+    if (!STATIC_MODE) {
+      (state.bankPages || []).forEach(function (p) {
+        if (!yearMap[p.path]) yearMap[p.path] = p.title || p.path;
+      });
+    } else {
+      (state.staticReports || []).forEach(function (r) {
+        paperList(r).forEach(function (p) {
+          if (!yearMap[p.path]) yearMap[p.path] = p.title || p.path;
+        });
+      });
+    }
+    var yearPaths = Object.keys(yearMap).sort(function (a, b) { return a < b ? 1 : -1; });
     var yearCell = el('div', 'ov-item');
     yearCell.appendChild(el('span', 'ov-label', '套卷年份'));
-    if (papers.length) {
+    if (yearPaths.length) {
       var yearSel = document.createElement('select');
       yearSel.className = 'ov-select';
       var allOpt = document.createElement('option');
       allOpt.value = '';
       allOpt.textContent = '全部试卷';
       yearSel.appendChild(allOpt);
-      papers.forEach(function (p) {
+      yearPaths.forEach(function (path) {
         var opt = document.createElement('option');
-        opt.value = p.path;
-        opt.textContent = p.title || p.path;
+        opt.value = path;
+        opt.textContent = yearMap[path];
         yearSel.appendChild(opt);
       });
       yearSel.value = paperInfo ? paperInfo.path : '';
       yearSel.addEventListener('change', function () {
-        state.paper = yearSel.value;
-        renderPaperView();
+        var path = yearSel.value;
+        if (!path) {
+          state.paper = '';
+          renderPaperView();
+          return;
+        }
+        var inReport = papers.some(function (p) { return p.path === path; });
+        if (inReport) {
+          state.paper = path;
+          renderPaperView();
+          return;
+        }
+        if (STATIC_MODE) {
+          var target = null;
+          (state.staticReports || []).forEach(function (item) {
+            if (target) return;
+            var has = paperList(item).some(function (p) { return p.path === path; });
+            if (has) target = item;
+          });
+          if (!target) {
+            toast('该套卷还没有成绩报告。');
+            yearSel.value = paperInfo ? paperInfo.path : '';
+            return;
+          }
+          target.attempt_stats = {};
+          showResult(target, { silent: true });
+          state.paper = path;
+          renderPaperView();
+          return;
+        }
+        fetch('/api/report/latest?paper=' + encodeURIComponent(path), { cache: 'no-store' })
+          .then(function (resp) { return resp.json(); })
+          .then(function (data) {
+            if (!data.report) {
+              toast('该套卷还没有成绩报告。');
+              yearSel.value = paperInfo ? paperInfo.path : '';
+              return;
+            }
+            showResult({
+              stats: data.report.stats,
+              groups: data.report.groups,
+              essays: data.report.essays,
+              generated_at: data.report.generated_at,
+              scope: data.scope,
+              pages: data.pages,
+              attempt_stats: data.attempt_stats
+            }, { silent: true, fromDb: true });
+            state.paper = path;
+            renderPaperView();
+          })
+          .catch(function () { toast('读取该套卷报告失败。'); });
       });
       yearCell.appendChild(yearSel);
     } else {
@@ -3004,6 +3067,7 @@
         var pages = (data.pages || []).slice().sort(function (a, b) {
           return a.path < b.path ? 1 : -1;
         });
+        state.bankPages = pages;
         var sel = $('bank-paper');
         var current = sel.value;
         sel.innerHTML = '';
@@ -3019,6 +3083,7 @@
         });
         if (current) sel.value = current;
         else if (pages.length) sel.value = pages[0].path;
+        if (state.report) renderPaperView();
       })
       .catch(function () {});
   }
@@ -4668,6 +4733,7 @@
       })
       .then(function (data) {
         state.staticBank = data.bank || {};
+        state.staticReports = data.reports || (data.report ? [data.report] : []);
         state.kps = data.kps || [];
         state.kpMap = {};
         state.kps.forEach(function (item) { state.kpMap[kpKey(item.name, item.url)] = item; });
