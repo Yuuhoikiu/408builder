@@ -2508,7 +2508,7 @@
       }
     }
     if (scoreParts.length) meta += ' · ' + scoreParts.join(' · ');
-    var extraStats = report.stats || {};
+    var extraStats = entry || report.stats || {};
     if (extraStats.first_correct !== undefined) {
       meta += ' · 首次做对 ' + (extraStats.first_correct || 0) + ' 题';
     }
@@ -2544,7 +2544,7 @@
       });
     });
     var openCat = function (label, ids, knownCorrect) {
-      if (!ids) return null;
+      if (!ids || !ids.length) return null;
       return function () {
         loadReportQuestions(function (map) {
           var cards = ids.map(function (id) {
@@ -2664,15 +2664,16 @@
       openCat('答对', global.correct_ids, true));
     item('选择题答错', wrong + ' 题', openCat('答错', global.wrong_ids, false));
     item('选择题未作答', unanswered + ' 题', openCat('未作答', global.unanswered_ids, false));
-    item('第一次做对', global.first_correct !== undefined
-      ? (global.first_correct || 0) + ' 题' : '—',
-      openCat('第一次做对', global.first_ids, true));
-    item('第二次做对', global.second_correct !== undefined
-      ? (global.second_correct || 0) + ' 题（错后）' : '—',
-      openCat('第二次做对', global.second_ids, true));
-    item('重复做错', global.repeat_wrong !== undefined
-      ? (global.repeat_wrong || 0) + ' 题' : '—',
-      openCat('重复做错', global.repeat_ids, false));
+    var attemptStats = entry || global;
+    item('第一次做对', attemptStats.first_correct !== undefined
+      ? (attemptStats.first_correct || 0) + ' 题' : '—',
+      openCat('第一次做对', attemptStats.first_ids, true));
+    item('第二次做对', attemptStats.second_correct !== undefined
+      ? (attemptStats.second_correct || 0) + ' 题（错后）' : '—',
+      openCat('第二次做对', attemptStats.second_ids, true));
+    item('重复做错', attemptStats.repeat_wrong !== undefined
+      ? (attemptStats.repeat_wrong || 0) + ' 题' : '—',
+      openCat('重复做错', attemptStats.repeat_ids, false));
 
     var parts = [];
     (report.groups || []).forEach(function (group) {
