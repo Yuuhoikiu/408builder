@@ -1372,6 +1372,72 @@
   }
   .essay-total:focus { border-color: var(--brand); }
 
+  /* 报告页侧边栏笔记 */
+  body[data-route="report"] .wrap { max-width: 1140px; }
+  .report-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: "main notes";
+    gap: 30px;
+    align-items: start;
+  }
+  .report-main { grid-area: main; min-width: 0; }
+  .report-notes {
+    grid-area: notes;
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    padding: 16px 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 1px 2px rgba(30, 28, 25, .04);
+  }
+  .rn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rn-title { font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+  .rn-count { font-size: 11.5px; color: var(--muted); }
+  .rn-context { margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+  .rn-input {
+    width: 100%; min-height: 150px; resize: vertical;
+    padding: 9px 11px; border: 1px dashed var(--line); border-radius: 4px;
+    background: #fffdf5; color: var(--ink); font-family: inherit;
+    font-size: 13px; line-height: 1.7; outline: none;
+  }
+  .rn-input:focus { border-color: var(--accent); background: #fff; }
+  .rn-status { min-height: 17px; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+  .rn-list-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  .rn-list-head .qbtn { padding: 3px 9px; font-size: 11.5px; }
+  .rn-list { margin-top: 2px; }
+  .rn-empty { padding: 10px 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .rn-item {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    padding: 8px 0; border: 0; border-bottom: 1px solid var(--line-soft);
+    background: transparent; color: var(--ink); font-family: inherit; font-size: 12.5px;
+  }
+  .rn-item:last-child { border-bottom: 0; }
+  .rn-item:hover .rn-item-head b { color: var(--accent); }
+  .rn-item-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
+  .rn-item-head b { font-size: 12.5px; }
+  .rn-subject, .rn-paper { font-size: 11px; color: var(--muted); }
+  .rn-text {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; color: var(--muted); line-height: 1.6;
+  }
+  @media (max-width: 980px) {
+    .report-layout {
+      grid-template-columns: 1fr;
+      grid-template-areas: "notes" "main";
+      gap: 22px;
+    }
+    .report-notes { position: static; max-height: none; }
+    .rn-input { min-height: 96px; }
+  }
+
   @media (max-width: 720px) {
     .wrap { padding: 0 20px 32px; }
     header.top .wrap { padding-top: 32px; }
@@ -1475,37 +1541,56 @@
       <p class="page-lead">按科目与知识点整理错题。数据优先来自本地数据库，只有缺失的页面才联网抓取。</p>
     </section>
 
-    <section class="card local-only" id="section-report">
-      <div class="row">
-        <button class="btn local-only" id="generate" type="button" disabled>生成报告</button>
-        <button class="btn ghost local-only" id="refetch" type="button" disabled>重新抓取</button>
-        <span class="meta" id="generate-hint" style="color:var(--muted);font-size:12.5px">请先导入数据</span>
-      </div>
-      <p class="hint" style="margin-top:12px">题目和解析会存进本地数据库，下次打开直接读取，不再重复联网抓取。</p>
-    </section>
+    <div class="report-layout">
+      <div class="report-main">
+        <section class="card local-only" id="section-report">
+          <div class="row">
+            <button class="btn local-only" id="generate" type="button" disabled>生成报告</button>
+            <button class="btn ghost local-only" id="refetch" type="button" disabled>重新抓取</button>
+            <span class="meta" id="generate-hint" style="color:var(--muted);font-size:12.5px">请先导入数据</span>
+          </div>
+          <p class="hint" style="margin-top:12px">题目和解析会存进本地数据库，下次打开直接读取，不再重复联网抓取。</p>
+        </section>
 
-    <section class="card result" id="result">
-      <div class="paper-bar" id="paper-bar" hidden></div>
-      <div class="stat-grid">
-        <div class="stat"><div class="k">参与题目</div><div class="v" id="stat-total">0</div></div>
-        <div class="stat warn"><div class="k">答错</div><div class="v" id="stat-wrong">0</div></div>
-        <div class="stat"><div class="k">未作答</div><div class="v" id="stat-unanswered">0</div></div>
-        <div class="stat ok"><div class="k">正确率</div><div class="v" id="stat-accuracy">0%</div></div>
+        <section class="card result" id="result">
+          <div class="paper-bar" id="paper-bar" hidden></div>
+          <div class="stat-grid">
+            <div class="stat"><div class="k">参与题目</div><div class="v" id="stat-total">0</div></div>
+            <div class="stat warn"><div class="k">答错</div><div class="v" id="stat-wrong">0</div></div>
+            <div class="stat"><div class="k">未作答</div><div class="v" id="stat-unanswered">0</div></div>
+            <div class="stat ok"><div class="k">正确率</div><div class="v" id="stat-accuracy">0%</div></div>
+          </div>
+          <section class="quiz-overview" id="report-overview" hidden>
+            <h3 class="overview-title">总览</h3>
+            <div class="overview-grid" id="report-overview-grid"></div>
+            <div class="overview-subjects" id="report-overview-subjects"></div>
+          </section>
+          <div class="warnings" id="warnings"></div>
+          <div class="result-bar">
+            <span class="meta" id="result-meta"></span>
+            <button class="btn ghost local-only" id="refresh-report" type="button">重新生成</button>
+          </div>
+          <div id="report-body">
+            <div class="empty">导入作答记录并生成后，报告会直接显示在这里。</div>
+          </div>
+        </section>
       </div>
-      <section class="quiz-overview" id="report-overview" hidden>
-        <h3 class="overview-title">总览</h3>
-        <div class="overview-grid" id="report-overview-grid"></div>
-        <div class="overview-subjects" id="report-overview-subjects"></div>
-      </section>
-      <div class="warnings" id="warnings"></div>
-      <div class="result-bar">
-        <span class="meta" id="result-meta"></span>
-        <button class="btn ghost local-only" id="refresh-report" type="button">重新生成</button>
-      </div>
-      <div id="report-body">
-        <div class="empty">导入作答记录并生成后，报告会直接显示在这里。</div>
-      </div>
-    </section>
+
+      <aside class="report-notes" id="report-notes" aria-label="报告笔记">
+        <div class="rn-head">
+          <span class="rn-title">笔记</span>
+          <span class="rn-count" id="rn-count">暂无题目笔记</span>
+        </div>
+        <p class="rn-context" id="rn-context">当前：全部试卷</p>
+        <textarea class="rn-input" id="rn-input" placeholder="随手记下这套卷的思路、易错点…（自动保存）"></textarea>
+        <div class="rn-status" id="rn-status"></div>
+        <div class="rn-list-head">
+          <span id="rn-list-title">题目笔记</span>
+          <button class="qbtn" id="rn-export" type="button">导出</button>
+        </div>
+        <div class="rn-list" id="rn-list"></div>
+      </aside>
+    </div>
   </div>
 
   <div class="view" id="view-practice">
@@ -2341,6 +2426,7 @@
     renderReport(filterGroups(report.groups || [], paper));
     renderEssayReport(paper);
     renderPaperChips(papers);
+    renderReportNotes(paperInfo);
 
     var stats = entry || report.stats || {};
     var count = (stats.wrong || 0) + (stats.unanswered || 0);
@@ -3664,8 +3750,13 @@
     var list = Object.keys(all).map(function (key) { return all[key]; })
       .filter(function (item) { return item && item.note && item.note.trim(); });
     list = dedupeNotes(list);
-    if (!list.length) {
-      toast('还没有笔记，先在题目右侧记几条吧。');
+    var quickAll = loadReportNotes();
+    var quickList = Object.keys(quickAll).map(function (key) {
+      var entry = quickAll[key] || {};
+      return { key: key, text: (entry.text || '').trim(), updated_at: entry.updated_at || '' };
+    }).filter(function (entry) { return entry.text; });
+    if (!list.length && !quickList.length) {
+      toast('还没有笔记，先在题目右侧或报告页侧边栏记几条吧。');
       return;
     }
     var byPaper = {};
@@ -3678,9 +3769,23 @@
       '# 408 复习笔记',
       '',
       '- 导出时间：' + new Date().toLocaleString(),
-      '- 笔记总数：' + list.length + ' 条',
+      '- 笔记总数：' + (list.length + quickList.length) + ' 条',
       ''
     ];
+    if (quickList.length) {
+      quickList.sort(function (a, b) {
+        var la = reportPaperLabel(a.key);
+        var lb = reportPaperLabel(b.key);
+        return la < lb ? -1 : (la > lb ? 1 : 0);
+      });
+      lines.push('## 报告随手笔记（' + quickList.length + ' 条）', '');
+      quickList.forEach(function (entry) {
+        lines.push('### ' + reportPaperLabel(entry.key));
+        lines.push('');
+        lines.push(entry.text, '');
+        lines.push('---', '');
+      });
+    }
     Object.keys(byPaper).sort().forEach(function (paper) {
       var group = byPaper[paper].sort(function (a, b) {
         return (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0);
@@ -3813,6 +3918,111 @@
         box.appendChild(card);
       });
     });
+  }
+
+  var REPORT_NOTES_KEY = 'foreverago-report-notes-v1';
+
+  function loadReportNotes() {
+    try {
+      return JSON.parse(localStorage.getItem(REPORT_NOTES_KEY) || '{}') || {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function reportPaperLabel(path) {
+    if (!path) return '全部试卷';
+    var title = '';
+    (paperList(state.report || {}) || []).forEach(function (p) {
+      if (p.path === path) title = p.title || p.path;
+    });
+    return title || path;
+  }
+
+  function saveReportNote(text) {
+    var all = loadReportNotes();
+    var key = state.paper || '';
+    if (!text.trim()) {
+      delete all[key];
+    } else {
+      all[key] = { text: text, updated_at: new Date().toISOString() };
+    }
+    try {
+      localStorage.setItem(REPORT_NOTES_KEY, JSON.stringify(all));
+    } catch (err) {
+      toast('笔记保存失败：浏览器存储空间不足。');
+    }
+  }
+
+  function sidebarQuestionNotes(paperInfo) {
+    var all = loadNotes();
+    var list = Object.keys(all).map(function (key) { return all[key]; })
+      .filter(function (item) { return item && item.note && item.note.trim(); });
+    list = dedupeNotes(list);
+    if (state.paper) {
+      list = list.filter(function (item) {
+        return item.page_path === state.paper ||
+          (paperInfo && item.paper === (paperInfo.title || paperInfo.path));
+      });
+    }
+    list.sort(function (a, b) {
+      var pa = a.paper || '';
+      var pb = b.paper || '';
+      if (pa !== pb) return pa < pb ? -1 : 1;
+      return (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0);
+    });
+    return list;
+  }
+
+  function renderReportNotes(paperInfo) {
+    var input = $('rn-input');
+    if (!input) return;
+    var current = loadReportNotes()[state.paper || ''];
+    if (document.activeElement !== input) {
+      input.value = (current && current.text) || '';
+    }
+    $('rn-context').textContent = paperInfo
+      ? '当前：' + (paperInfo.title || paperInfo.path)
+      : '当前：全部试卷';
+    var list = sidebarQuestionNotes(paperInfo);
+    $('rn-count').textContent = list.length ? list.length + ' 道题有笔记' : '暂无题目笔记';
+    $('rn-list-title').textContent = '题目笔记' + (list.length ? ' · ' + list.length : '');
+    var box = $('rn-list');
+    box.innerHTML = '';
+    if (!list.length) {
+      box.appendChild(el('div', 'rn-empty',
+        state.paper
+          ? '这套卷还没有题目笔记。做题时在题目右侧记录，会自动汇总到这里。'
+          : '还没有题目笔记。做题时在题目右侧记录，会自动汇总到这里。'));
+      return;
+    }
+    list.forEach(function (item) {
+      var row = el('button', 'rn-item');
+      row.type = 'button';
+      row.title = '点击跳转到该题';
+      var head = el('span', 'rn-item-head');
+      head.appendChild(el('b', '', '第 ' + (item.num || '?') + ' 题'));
+      if (item.subject) head.appendChild(el('span', 'rn-subject', item.subject));
+      if (!state.paper && item.paper) head.appendChild(el('span', 'rn-paper', item.paper));
+      row.appendChild(head);
+      row.appendChild(el('span', 'rn-text', (item.note || '').replace(/\s+/g, ' ').slice(0, 90)));
+      row.addEventListener('click', function () { jumpToNoteQuestion(item); });
+      box.appendChild(row);
+    });
+  }
+
+  function bindReportNotes() {
+    var input = $('rn-input');
+    if (!input) return;
+    input.addEventListener('input', function () {
+      saveReportNote(input.value);
+      $('rn-status').textContent = input.value.trim()
+        ? '已自动保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }).slice(0, 5)
+        : '已清空这条笔记';
+    });
+    input.addEventListener('blur', function () { saveReportNote(input.value); });
+    $('rn-export').addEventListener('click', exportNotesMarkdown);
+    renderReportNotes(null);
   }
 
   function renderSheetQuestion(q, index) {
@@ -4915,6 +5125,7 @@
   }
 
   function boot() {
+    bindReportNotes();
     fetch('/api/health', { cache: 'no-store' })
       .then(function (resp) {
         if (!resp.ok) throw new Error('offline');
@@ -4933,6 +5144,7 @@
   }
 
   function activate(name) {
+    document.body.setAttribute('data-route', name);
     routes.forEach(function (route) {
       var view = $('view-' + route);
       if (view) view.classList.toggle('active', route === name);
