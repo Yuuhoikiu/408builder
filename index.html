@@ -2404,6 +2404,25 @@
     if (!isFinite(choiceScore)) choiceScore = correct * 2;
     if (!isFinite(choiceTotal)) choiceTotal = 0;
 
+    var essays = report.essays || [];
+    if (paperInfo) {
+      essays = essays.filter(function (item) {
+        return item.page_path === paperInfo.path;
+      });
+    }
+    var essayBankCount = entry && entry.essay_bank_count !== undefined
+      ? Number(entry.essay_bank_count) || 0
+      : Number(global.essay_bank_count) || 0;
+    var essayFull = entry && entry.essay_total !== undefined
+      ? Number(entry.essay_total) || 0
+      : Number(global.essay_total) || 0;
+    var essayGraded = entry && entry.essay_graded !== undefined
+      ? Number(entry.essay_graded) || 0
+      : essays.length;
+    var essayScore = entry && entry.essay_score !== undefined
+      ? Number(entry.essay_score) || 0
+      : essays.reduce(function (sum, item) { return sum + (Number(item.score) || 0); }, 0);
+
     $('report-overview').hidden = false;
     var grid = $('report-overview-grid');
     grid.innerHTML = '';
@@ -2530,10 +2549,18 @@
     }
     grid.appendChild(yearCell);
     item('选择题得分', fmtScore(choiceScore) + ' / ' + fmtScore(choiceTotal));
-    item('答对', correct + ' / ' + total + ' 题',
+    item('题目总数', (total + essayBankCount) + ' 道（选择题 ' + total +
+      ' · 大题 ' + essayBankCount + '）');
+    item('大题', essayBankCount
+      ? ('已评 ' + essayGraded + ' / ' + essayBankCount + ' 道 · ' +
+        fmtScore(essayScore) + ' / ' + fmtScore(essayFull) + ' 分')
+      : (essayGraded
+        ? ('已评 ' + essayGraded + ' 道 · ' + fmtScore(essayScore) + ' 分')
+        : '—'));
+    item('选择题答对', correct + ' / ' + total + ' 题',
       openCat('答对', global.correct_ids, true));
-    item('答错', wrong + ' 题', openCat('答错', global.wrong_ids, false));
-    item('未作答', unanswered + ' 题', openCat('未作答', global.unanswered_ids, false));
+    item('选择题答错', wrong + ' 题', openCat('答错', global.wrong_ids, false));
+    item('选择题未作答', unanswered + ' 题', openCat('未作答', global.unanswered_ids, false));
     item('第一次做对', global.first_correct !== undefined
       ? (global.first_correct || 0) + ' 题' : '—',
       openCat('第一次做对', global.first_ids, true));
@@ -3353,6 +3380,18 @@
         essayTotal += Number(q.points) || 0;
         var answer = (quiz.essayAnswers[q.id] || '').trim();
         if (answer) drafts.push({ id: q.id, answer: answer });
+        var essayPath = q.page_path || '';
+        var essayPaper = paperMap[essayPath];
+        if (!essayPaper) {
+          essayPaper = {
+            path: essayPath, title: '', total: 0, answered: 0, correct: 0,
+            wrong: 0, unanswered: 0, essay_count: 0, essay_total: 0, essay_answered: 0
+          };
+          paperMap[essayPath] = essayPaper;
+        }
+        essayPaper.essay_count = (essayPaper.essay_count || 0) + 1;
+        essayPaper.essay_total = (essayPaper.essay_total || 0) + (Number(q.points) || 0);
+        if (answer) essayPaper.essay_answered = (essayPaper.essay_answered || 0) + 1;
         return;
       }
       var picked = quiz.picks[q.id] || [];
@@ -3366,7 +3405,10 @@
       var pagePath = q.page_path || '';
       var paper = paperMap[pagePath];
       if (!paper) {
-        paper = { path: pagePath, title: '', total: 0, answered: 0, correct: 0, wrong: 0, unanswered: 0 };
+        paper = {
+          path: pagePath, title: '', total: 0, answered: 0, correct: 0,
+          wrong: 0, unanswered: 0, essay_count: 0, essay_total: 0, essay_answered: 0
+        };
         paperMap[pagePath] = paper;
       }
       paper.total += 1;
