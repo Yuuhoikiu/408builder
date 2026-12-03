@@ -1372,35 +1372,30 @@
   }
   .essay-total:focus { border-color: var(--brand); }
 
-  /* 报告页侧边栏笔记 */
+  /* 报告页侧边栏笔记（右侧抽屉，点击笔记按钮滑出） */
   body[data-route="report"] .wrap { max-width: 832px; }
-  body[data-route="report"].notes-open .wrap { max-width: 1140px; }
-  .report-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "main";
-    gap: 30px;
-    align-items: start;
-  }
-  .report-layout.notes-open {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-areas: "main notes";
-  }
-  .report-main { grid-area: main; min-width: 0; }
+  .report-layout { display: block; }
+  .report-main { min-width: 0; }
   .report-notes {
-    display: none;
-    grid-area: notes;
-    position: sticky;
-    top: 20px;
-    max-height: calc(100vh - 40px);
-    overflow: auto;
-    padding: 16px 16px 14px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 40;
+    width: min(380px, 92vw);
+    height: 100vh;
+    overflow-y: auto;
+    padding: 20px 18px 18px;
+    border-left: 1px solid var(--line);
     background: var(--paper);
-    box-shadow: 0 1px 2px rgba(30, 28, 25, .04);
+    box-shadow: -10px 0 30px rgba(30, 28, 25, .12);
+    transform: translateX(105%);
+    visibility: hidden;
+    transition: transform .24s ease, visibility .24s;
   }
-  .report-layout.notes-open .report-notes { display: block; }
+  .report-layout.notes-open .report-notes {
+    transform: translateX(0);
+    visibility: visible;
+  }
   .rn-head { display: flex; align-items: center; gap: 8px; }
   .rn-title { font-size: 16px; font-weight: 700; letter-spacing: 1px; }
   .rn-count { margin-left: auto; font-size: 11.5px; color: var(--muted); }
@@ -1442,21 +1437,11 @@
   }
   .rn-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 0 2px; }
   .rn-actions .qbtn { padding: 5px 12px; }
-  .report-notes.flash { animation: rnFlash .9s ease; }
-  @keyframes rnFlash {
-    0% { box-shadow: 0 0 0 0 rgba(168, 65, 44, .35); }
-    100% { box-shadow: 0 0 0 8px rgba(168, 65, 44, 0); }
-  }
   .qbtn.has-note { color: var(--accent); border-color: rgba(168, 65, 44, .45); }
   .qbtn-note.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .kp-toolbar { flex-wrap: wrap; }
   @media (max-width: 980px) {
-    .report-layout.notes-open {
-      grid-template-columns: 1fr;
-      grid-template-areas: "notes" "main";
-      gap: 22px;
-    }
-    .report-notes { position: static; max-height: none; }
+    .report-notes { width: min(360px, 94vw); padding: 16px 14px; }
     .rn-input { min-height: 96px; }
   }
 
@@ -4112,7 +4097,6 @@
   }
 
   function syncNotesLayout() {
-    document.body.classList.toggle('notes-open', !!state.notesOpen);
     var layout = document.querySelector('.report-layout');
     if (layout) layout.classList.toggle('notes-open', !!state.notesOpen);
   }
@@ -4134,15 +4118,6 @@
     syncNotesLayout();
     renderReportNotes(currentPaperInfo());
     refreshNoteButtons();
-    var panel = $('report-notes');
-    if (panel) {
-      panel.classList.remove('flash');
-      void panel.offsetWidth;
-      panel.classList.add('flash');
-      if (window.innerWidth <= 980) {
-        panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      }
-    }
     var input = $('rn-input');
     if (input) input.focus();
   }
