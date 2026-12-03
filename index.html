@@ -3813,7 +3813,7 @@
     link.click();
     document.body.removeChild(link);
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
-    toast('已导出 ' + list.length + ' 条笔记。');
+    toast('已导出 ' + (list.length + quickList.length) + ' 条笔记。');
   }
 
   function findStaticQuestion(item) {
@@ -5154,6 +5154,11 @@
     });
     if (name === 'report' && state.report) {
       renderReport(state.report.groups || []);
+      var currentPaper = null;
+      paperList(state.report).forEach(function (p) {
+        if (p.path === state.paper) currentPaper = p;
+      });
+      renderReportNotes(currentPaper);
     }
     if (name === 'saved') {
       renderNotes();
