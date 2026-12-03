@@ -2908,7 +2908,22 @@
   }
 
   function printKps() {
-    var items = kpFiltered();
+    var rawItems = kpFiltered();
+    var deduped = {};
+    var removed = 0;
+    rawItems.forEach(function (item) {
+      var key = (item.name || '').trim() + '|' + (item.subject || '');
+      var prev = deduped[key];
+      if (!prev) {
+        deduped[key] = item;
+        return;
+      }
+      removed += 1;
+      if ((item.content || '').length > (prev.content || '').length) {
+        deduped[key] = item;
+      }
+    });
+    var items = Object.keys(deduped).map(function (key) { return deduped[key]; });
     if (!items.length) {
       toast('当前套卷下还没有收藏的知识点。');
       return;
@@ -2984,7 +2999,8 @@
       + 'color:#8a8377;display:flex;justify-content:space-between;}'
       + '</style></head><body>'
       + '<header><h1>' + escapeHtml(title) + ' · 知识点一页纸</h1><span>'
-      + items.length + ' 个知识点 · ' + today + '</span></header>'
+      + items.length + ' 个知识点' + (removed ? ' · 去重 ' + removed + ' 项' : '')
+      + ' · ' + today + '</span></header>'
       + '<div class="grid">' + rows + '</div>'
       + '<footer><span>408 错题分析</span><span>csgraduates.com</span></footer>'
       + '</body></html>';
@@ -3586,10 +3602,23 @@
     }
   }
 
+  function dedupeNotes(list) {
+    var map = {};
+    list.forEach(function (item) {
+      var key = (item.paper || '') + '|' + (item.num || '');
+      var prev = map[key];
+      if (!prev || String(item.updated_at || '') > String(prev.updated_at || '')) {
+        map[key] = item;
+      }
+    });
+    return Object.keys(map).map(function (key) { return map[key]; });
+  }
+
   function exportNotesMarkdown() {
     var all = loadNotes();
     var list = Object.keys(all).map(function (key) { return all[key]; })
       .filter(function (item) { return item && item.note && item.note.trim(); });
+    list = dedupeNotes(list);
     if (!list.length) {
       toast('还没有笔记，先在题目右侧记几条吧。');
       return;
@@ -3690,6 +3719,7 @@
     var all = loadNotes();
     var list = Object.keys(all).map(function (key) { return all[key]; })
       .filter(function (item) { return item && item.note && item.note.trim(); });
+    list = dedupeNotes(list);
     $('notes-count').textContent = '共 ' + list.length + ' 条笔记';
     box.innerHTML = '';
     if (!list.length) {
