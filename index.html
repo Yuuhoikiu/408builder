@@ -2246,7 +2246,10 @@
   }
 
   function applyStats(stats) {
-    $('stat-total').textContent = stats.total || 0;
+    var choiceTotal = Number(stats.total) || 0;
+    var essayTotal = Number(stats.essay_bank_count);
+    if (!isFinite(essayTotal)) essayTotal = Number(stats.essay_count) || 0;
+    $('stat-total').textContent = choiceTotal + essayTotal;
     $('stat-wrong').textContent = stats.wrong || 0;
     $('stat-unanswered').textContent = stats.unanswered || 0;
     $('stat-accuracy').textContent = (stats.accuracy || 0) + '%';
