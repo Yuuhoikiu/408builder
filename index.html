@@ -1373,16 +1373,22 @@
   .essay-total:focus { border-color: var(--brand); }
 
   /* 报告页侧边栏笔记 */
-  body[data-route="report"] .wrap { max-width: 1140px; }
+  body[data-route="report"] .wrap { max-width: 832px; }
+  body[data-route="report"].notes-open .wrap { max-width: 1140px; }
   .report-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-areas: "main notes";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main";
     gap: 30px;
     align-items: start;
   }
+  .report-layout.notes-open {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: "main notes";
+  }
   .report-main { grid-area: main; min-width: 0; }
   .report-notes {
+    display: none;
     grid-area: notes;
     position: sticky;
     top: 20px;
@@ -1394,9 +1400,15 @@
     background: var(--paper);
     box-shadow: 0 1px 2px rgba(30, 28, 25, .04);
   }
-  .rn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .report-layout.notes-open .report-notes { display: block; }
+  .rn-head { display: flex; align-items: center; gap: 8px; }
   .rn-title { font-size: 16px; font-weight: 700; letter-spacing: 1px; }
-  .rn-count { font-size: 11.5px; color: var(--muted); }
+  .rn-count { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+  .rn-close {
+    border: 0; background: none; color: var(--muted);
+    font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px;
+  }
+  .rn-close:hover { color: var(--ink); }
   .rn-context { margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
   .rn-input {
     width: 100%; min-height: 150px; resize: vertical;
@@ -1436,9 +1448,10 @@
     100% { box-shadow: 0 0 0 8px rgba(168, 65, 44, 0); }
   }
   .qbtn.has-note { color: var(--accent); border-color: rgba(168, 65, 44, .45); }
+  .qbtn-note.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .kp-toolbar { flex-wrap: wrap; }
   @media (max-width: 980px) {
-    .report-layout {
+    .report-layout.notes-open {
       grid-template-columns: 1fr;
       grid-template-areas: "notes" "main";
       gap: 22px;
@@ -1589,6 +1602,7 @@
         <div class="rn-head">
           <span class="rn-title">笔记</span>
           <span class="rn-count" id="rn-count">暂无题目笔记</span>
+          <button class="rn-close" id="rn-close" type="button" aria-label="收起笔记" title="收起笔记">×</button>
         </div>
         <p class="rn-context" id="rn-context">当前：全部试卷</p>
         <textarea class="rn-input" id="rn-input" placeholder="随手记下这套卷的思路、易错点…（自动保存）"></textarea>
@@ -1793,6 +1807,7 @@
     kpPaper: null,
     attemptStats: {},
     noteTarget: null,
+    notesOpen: false,
     notesPaper: ''
   };
 
@@ -2458,6 +2473,7 @@
     renderEssayReport(paper);
     renderPaperChips(papers);
     renderReportNotes(paperInfo);
+    refreshNoteButtons();
 
     var stats = entry || report.stats || {};
     var count = (stats.wrong || 0) + (stats.unanswered || 0);
@@ -4085,9 +4101,39 @@
     }
   }
 
+  function refreshNoteButtons() {
+    var buttons = document.querySelectorAll('.qbtn-note');
+    for (var i = 0; i < buttons.length; i++) {
+      var id = buttons[i].dataset.noteId;
+      buttons[i].classList.toggle('has-note', !!getQuestionNote(id).trim());
+      buttons[i].classList.toggle('active',
+        !!(state.notesOpen && state.noteTarget && state.noteTarget.id === id));
+    }
+  }
+
+  function syncNotesLayout() {
+    document.body.classList.toggle('notes-open', !!state.notesOpen);
+    var layout = document.querySelector('.report-layout');
+    if (layout) layout.classList.toggle('notes-open', !!state.notesOpen);
+  }
+
+  function collapseReportNotes() {
+    state.notesOpen = false;
+    state.noteTarget = null;
+    syncNotesLayout();
+    refreshNoteButtons();
+  }
+
   function openCardNote(card) {
+    if (state.notesOpen && state.noteTarget && state.noteTarget.id === card.id) {
+      collapseReportNotes();
+      return;
+    }
     state.noteTarget = card;
+    state.notesOpen = true;
+    syncNotesLayout();
     renderReportNotes(currentPaperInfo());
+    refreshNoteButtons();
     var panel = $('report-notes');
     if (panel) {
       panel.classList.remove('flash');
@@ -4128,6 +4174,7 @@
       unbind.addEventListener('click', function () {
         state.noteTarget = null;
         renderReportNotes(currentPaperInfo());
+        refreshNoteButtons();
       });
       actions.appendChild(unbind);
       box.appendChild(actions);
@@ -4186,6 +4233,7 @@
       else saveReportNote(input.value);
     });
     $('rn-export').addEventListener('click', exportNotesMarkdown);
+    $('rn-close').addEventListener('click', collapseReportNotes);
     renderReportNotes(null);
   }
 
@@ -5333,6 +5381,7 @@
         if (p.path === state.paper) currentPaper = p;
       });
       renderReportNotes(currentPaper);
+      refreshNoteButtons();
     }
     if (name === 'saved') {
       renderNotes();
