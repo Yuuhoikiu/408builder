@@ -2437,10 +2437,41 @@
     var all = el('button', 'paper-chip' + (!state.paper ? ' active' : ''), '全部');
     all.type = 'button';
     all.addEventListener('click', function () {
-      state.paper = '';
-      renderPaperView();
+      showAllPapers();
     });
     bar.appendChild(all);
+  }
+
+  function showAllPapers() {
+    state.paper = '';
+    if (STATIC_MODE) {
+      if (state.staticGlobal) {
+        var staticReport = state.staticGlobal;
+        staticReport.attempt_stats = {};
+        showResult(staticReport, { silent: true });
+      } else {
+        renderPaperView();
+      }
+      return;
+    }
+    fetch('/api/report/global', { cache: 'no-store' })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (!data.report) {
+          renderPaperView();
+          return;
+        }
+        showResult({
+          stats: data.report.stats,
+          groups: data.report.groups,
+          essays: data.report.essays,
+          generated_at: data.report.generated_at,
+          scope: data.scope,
+          pages: data.pages,
+          attempt_stats: data.attempt_stats
+        }, { silent: true, fromDb: true });
+      })
+      .catch(function () { renderPaperView(); });
   }
 
   function renderPaperView() {
@@ -2614,8 +2645,7 @@
       yearSel.addEventListener('change', function () {
         var path = yearSel.value;
         if (!path) {
-          state.paper = '';
-          renderPaperView();
+          showAllPapers();
           return;
         }
         var inReport = papers.some(function (p) { return p.path === path; });
@@ -3217,6 +3247,24 @@
   }
 
   // ---------- 本地数据库 ----------
+  function loadInitialReport() {
+    fetch('/api/report/global', { cache: 'no-store' })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (!data || !data.report) {
+          loadLastReport();
+          return;
+        }
+        data.report.pages = data.pages || [];
+        data.report.attempt_stats = data.attempt_stats || {};
+        showResult(data.report, { fromDb: true, silent: true });
+        setStatus('已载入全部试卷的汇总报告，数据来自本地数据库。', 'ok');
+        var h = location.hash;
+        if (h === '' || h === '#' || h === '#/import') go('report');
+      })
+      .catch(function () { loadLastReport(); });
+  }
+
   function loadLastReport() {
     fetch('/api/last-report')
       .then(function (resp) { return resp.json(); })
@@ -5287,19 +5335,21 @@
       .then(function (data) {
         state.staticBank = data.bank || {};
         state.staticReports = data.reports || (data.report ? [data.report] : []);
+        state.staticGlobal = data.global || null;
         state.kps = data.kps || [];
         state.kpMap = {};
         state.kps.forEach(function (item) { state.kpMap[kpKey(item.name, item.url)] = item; });
-        if (data.report) {
-          data.report.attempt_stats = {};
-          showResult(data.report, { silent: true });
+        var initial = data.global || data.report;
+        if (initial) {
+          initial.attempt_stats = {};
+          showResult(initial, { silent: true });
         }
         populateStaticPapers();
         renderKps();
         activate(routeName());
         $('kp-print').addEventListener('click', printKps);
         $('notes-export').addEventListener('click', exportNotesMarkdown);
-        if (!data.report) go('saved');
+        if (!data.global && !data.report) go('saved');
       })
       .catch(function (err) {
         $('report-body').innerHTML =
@@ -5312,7 +5362,7 @@
     renderSummary();
     activate(routeName());
     var importedFromHash = importFromHash();
-    if (!importedFromHash) loadLastReport();
+    if (!importedFromHash) loadInitialReport();
     loadKps();
     loadBankPapers();
     $('kp-print').addEventListener('click', printKps);
