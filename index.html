@@ -2362,9 +2362,7 @@
 
   function applyStats(stats) {
     var choiceTotal = Number(stats.total) || 0;
-    var essayTotal = Number(stats.essay_bank_count);
-    if (!isFinite(essayTotal)) essayTotal = Number(stats.essay_count) || 0;
-    $('stat-total').textContent = choiceTotal + essayTotal;
+    $('stat-total').textContent = choiceTotal;
     $('stat-wrong').textContent = stats.wrong || 0;
     $('stat-unanswered').textContent = stats.unanswered || 0;
     $('stat-accuracy').textContent = (stats.accuracy || 0) + '%';
@@ -2493,40 +2491,20 @@
 
     var stats = entry || report.stats || {};
     var count = (stats.wrong || 0) + (stats.unanswered || 0);
-    var essayCount = (report.essays || []).filter(function (it) {
-      return !paper || it.page_path === paper;
-    }).length;
     var label = paperInfo ? (paperInfo.title || paperInfo.path) : '全部试卷';
     var meta = label
       + ' · 生成时间 ' + (report.generated_at || '')
-      + ' · 共 ' + count + ' 道需复习的题'
-      + (essayCount ? ' · 已评大题 ' + essayCount + ' 道' : '');
+      + ' · 共 ' + count + ' 道需复习的题';
 
     var scoreParts = [];
     if (entry) {
       scoreParts.push('选择题 ' + ((entry.correct || 0) * 2) + ' / ' +
         ((entry.answered || 0) * 2) + ' 分');
-      var paperEssays = (report.essays || []).filter(function (it) {
-        return it.page_path === paper;
-      });
-      if (paperEssays.length) {
-        var pScore = 0;
-        var pTotal = 0;
-        paperEssays.forEach(function (it) {
-          pScore += Number(it.score) || 0;
-          pTotal += Number(it.total) || 0;
-        });
-        scoreParts.push('已评大题 ' + fmtScore(pScore) + ' / ' + fmtScore(pTotal) + ' 分');
-      }
     } else {
       var reportStats = report.stats || {};
       if (reportStats.choice_total !== undefined) {
         scoreParts.push('选择题 ' + fmtScore(reportStats.choice_score || 0) + ' / ' +
           fmtScore(reportStats.choice_total) + ' 分');
-      }
-      if (reportStats.essay_total) {
-        scoreParts.push('大题 ' + fmtScore(reportStats.essay_score || 0) + ' / ' +
-          fmtScore(reportStats.essay_total) + ' 分');
       }
     }
     if (scoreParts.length) meta += ' · ' + scoreParts.join(' · ');
@@ -2555,25 +2533,6 @@
       : Number(stats.choice_total);
     if (!isFinite(choiceScore)) choiceScore = correct * 2;
     if (!isFinite(choiceTotal)) choiceTotal = 0;
-
-    var essays = report.essays || [];
-    if (paperInfo) {
-      essays = essays.filter(function (item) {
-        return item.page_path === paperInfo.path;
-      });
-    }
-    var essayBankCount = entry && entry.essay_bank_count !== undefined
-      ? Number(entry.essay_bank_count) || 0
-      : Number(global.essay_bank_count) || 0;
-    var essayFull = entry && entry.essay_total !== undefined
-      ? Number(entry.essay_total) || 0
-      : Number(global.essay_total) || 0;
-    var essayGraded = entry && entry.essay_graded !== undefined
-      ? Number(entry.essay_graded) || 0
-      : essays.length;
-    var essayScore = entry && entry.essay_score !== undefined
-      ? Number(entry.essay_score) || 0
-      : essays.reduce(function (sum, item) { return sum + (Number(item.score) || 0); }, 0);
 
     $('report-overview').hidden = false;
     var grid = $('report-overview-grid');
@@ -2700,14 +2659,7 @@
     }
     grid.appendChild(yearCell);
     item('选择题得分', fmtScore(choiceScore) + ' / ' + fmtScore(choiceTotal));
-    item('题目总数', (total + essayBankCount) + ' 道（选择题 ' + total +
-      ' · 大题 ' + essayBankCount + '）');
-    item('大题', essayBankCount
-      ? ('已评 ' + essayGraded + ' / ' + essayBankCount + ' 道 · ' +
-        fmtScore(essayScore) + ' / ' + fmtScore(essayFull) + ' 分')
-      : (essayGraded
-        ? ('已评 ' + essayGraded + ' 道 · ' + fmtScore(essayScore) + ' 分')
-        : '—'));
+    item('题目总数', total + ' 道');
     item('选择题答对', correct + ' / ' + total + ' 题',
       openCat('答对', global.correct_ids, true));
     item('选择题答错', wrong + ' 题', openCat('答错', global.wrong_ids, false));
