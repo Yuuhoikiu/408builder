@@ -1422,10 +1422,11 @@
   .rn-list { margin-top: 2px; }
   .rn-empty { padding: 10px 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
   .rn-item {
-    display: block; width: 100%; text-align: left; cursor: pointer;
-    padding: 8px 0; border: 0; border-bottom: 1px solid var(--line-soft);
-    background: transparent; color: var(--ink); font-family: inherit; font-size: 12.5px;
+    display: block; width: 100%; text-align: left;
+    padding: 8px 0; border-bottom: 1px solid var(--line-soft);
+    color: var(--ink); font-family: inherit; font-size: 12.5px;
   }
+  .rn-open { margin-top: 4px; padding: 2px 8px; font-size: 11px; }
   .rn-item:last-child { border-bottom: 0; }
   .rn-item:hover .rn-item-head b { color: var(--accent); }
   .rn-item-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
@@ -2615,10 +2616,15 @@
         }
         if (STATIC_MODE) {
           var target = null;
+          var targetTotal = -1;
           (state.staticReports || []).forEach(function (item) {
-            if (target) return;
             var has = paperList(item).some(function (p) { return p.path === path; });
-            if (has) target = item;
+            if (!has) return;
+            var total = Number((item.stats || {}).total) || 0;
+            if (total > targetTotal) {
+              target = item;
+              targetTotal = total;
+            }
           });
           if (!target) {
             toast('该套卷还没有成绩报告。');
@@ -3388,6 +3394,7 @@
       label: label,
       paper: opts.paper || '',
       exam: !!opts.exam,
+      saveReport: opts.saveReport !== false,
       examMinutes: opts.minutes || 180,
       deadline: 0,
       result: null
@@ -3634,14 +3641,16 @@
       return;
     }
 
+    var batchBody = { items: items };
+    if (quiz.saveReport) {
+      batchBody.report = { scope: quiz.label, pages: pages, stats: stats };
+    }
+
     Promise.all([
       fetch('/api/attempts/batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: items,
-          report: { scope: quiz.label, pages: pages, stats: stats }
-        })
+        body: JSON.stringify(batchBody)
       }).then(function (resp) { return resp.json(); }),
       fetch('/api/essays/drafts', {
         method: 'POST',
@@ -3866,7 +3875,7 @@
   function startNoteQuiz(q, item) {
     go('practice');
     beginQuiz([q], (item.paper || '笔记') + ' · 第 ' + (item.num || '?') + ' 题',
-      { paper: item.paper || '' });
+      { paper: item.paper || '', saveReport: false });
   }
 
   function jumpToNoteQuestion(item) {
@@ -4176,16 +4185,17 @@
       return;
     }
     list.forEach(function (item) {
-      var row = el('button', 'rn-item');
-      row.type = 'button';
-      row.title = '点击跳转到该题';
+      var row = el('div', 'rn-item');
       var head = el('span', 'rn-item-head');
       head.appendChild(el('b', '', '第 ' + (item.num || '?') + ' 题'));
       if (item.subject) head.appendChild(el('span', 'rn-subject', item.subject));
       if (!state.paper && item.paper) head.appendChild(el('span', 'rn-paper', item.paper));
       row.appendChild(head);
       row.appendChild(el('span', 'rn-text', (item.note || '').replace(/\s+/g, ' ').slice(0, 90)));
-      row.addEventListener('click', function () { jumpToNoteQuestion(item); });
+      var jump = el('button', 'qbtn rn-open', '查看题目');
+      jump.type = 'button';
+      jump.addEventListener('click', function () { jumpToNoteQuestion(item); });
+      row.appendChild(jump);
       box.appendChild(row);
     });
   }
