@@ -1412,6 +1412,9 @@
     font-size: 13px; line-height: 1.7; outline: none;
   }
   .rn-input:focus { border-color: var(--accent); background: #fff; }
+  .rn-save-row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .rn-save-row .qbtn { padding: 4px 12px; font-size: 12px; }
+  .rn-save-hint { font-size: 11px; color: var(--muted); }
   .rn-status { min-height: 17px; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
   .rn-list-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1591,7 +1594,11 @@
           <button class="rn-close" id="rn-close" type="button" aria-label="收起笔记" title="收起笔记">×</button>
         </div>
         <p class="rn-context" id="rn-context">当前：全部试卷</p>
-        <textarea class="rn-input" id="rn-input" placeholder="随手记下这套卷的思路、易错点…（自动保存）"></textarea>
+        <textarea class="rn-input" id="rn-input" placeholder="随手记下这套卷的思路、易错点…（输入即自动保存）"></textarea>
+        <div class="rn-save-row">
+          <button class="qbtn primary" id="rn-save" type="button">保存笔记</button>
+          <span class="rn-save-hint">只保存，不会跳转页面</span>
+        </div>
         <div class="rn-status" id="rn-status"></div>
         <div class="rn-list-head">
           <span id="rn-list-title">题目笔记</span>
@@ -4200,23 +4207,34 @@
     });
   }
 
+  function saveCurrentNote() {
+    var input = $('rn-input');
+    if (!input) return false;
+    if (state.noteTarget) {
+      saveCardNote(state.noteTarget, input.value);
+      updateCardNoteButton(state.noteTarget);
+    } else {
+      saveReportNote(input.value);
+    }
+    return !!input.value.trim();
+  }
+
   function bindReportNotes() {
     var input = $('rn-input');
     if (!input) return;
     input.addEventListener('input', function () {
-      if (state.noteTarget) {
-        saveCardNote(state.noteTarget, input.value);
-        updateCardNoteButton(state.noteTarget);
-      } else {
-        saveReportNote(input.value);
-      }
+      saveCurrentNote();
       $('rn-status').textContent = input.value.trim()
         ? '已自动保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }).slice(0, 5)
         : '已清空这条笔记';
     });
-    input.addEventListener('blur', function () {
-      if (state.noteTarget) saveCardNote(state.noteTarget, input.value);
-      else saveReportNote(input.value);
+    input.addEventListener('blur', function () { saveCurrentNote(); });
+    $('rn-save').addEventListener('click', function () {
+      var hasText = saveCurrentNote();
+      $('rn-status').textContent = hasText
+        ? '已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false }).slice(0, 5)
+        : '已清空这条笔记';
+      renderReportNotes(currentPaperInfo());
     });
     $('rn-export').addEventListener('click', exportNotesMarkdown);
     $('rn-close').addEventListener('click', collapseReportNotes);
